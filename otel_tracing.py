@@ -40,6 +40,10 @@ class _ScrubbingOTLPSpanExporter(OTLPSpanExporter):
         return super().export([_ScrubbedSpan(span) for span in spans])
 
 
+def set_user_id(user_id) -> None:
+    trace.get_current_span().set_attribute("user.id", str(user_id))
+
+
 def _endpoint_configured() -> bool:
     return bool(
         os.environ.get("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT")

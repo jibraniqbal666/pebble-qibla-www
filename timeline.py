@@ -8,6 +8,9 @@ import threading
 import requests
 import pytz
 import json
+from opentelemetry import trace
+
+_tracer = trace.get_tracer(__name__)
 
 
 class LocationNotAvailable(Exception):
@@ -135,29 +138,31 @@ class Timeline:
             yield _submit(Timeline._delete_time_pin, user, key, date)
 
     def _delete_time_pin(user, prayer, date):
-        session = Timeline.executor_http_sessions[threading.current_thread().ident]
-        pin_id = "%s:%s:%s" % (user.user_token, date, prayer)
-        res = session.delete("https://timeline-api.rebble.io/v1/user/pins/%s" % pin_id,
-                           headers={"X-User-Token": user.timeline_token, "Content-Type": "application/json"})
-        if res.status_code == 410:
-            # They've uninstalled the app
-            user.timeline_token = None
-            user.save()
-        assert res.status_code == 200, "Pin delete failed %s %s" % (res, res.text)
-        return True
+        with _tracer.start_as_current_span("timeline.delete_pin", attributes={"user.id": str(user.id)}):
+            session = Timeline.executor_http_sessions[threading.current_thread().ident]
+            pin_id = "%s:%s:%s" % (user.user_token, date, prayer)
+            res = session.delete("https://timeline-api.rebble.io/v1/user/pins/%s" % pin_id,
+                               headers={"X-User-Token": user.timeline_token, "Content-Type": "application/json"})
+            if res.status_code == 410:
+                # They've uninstalled the app
+                user.timeline_token = None
+                user.save()
+            assert res.status_code == 200, "Pin delete failed %s %s" % (res, res.text)
+            return True
 
     def _push_time_pin(user, geoname_option, prayer, date, timestamp):
-        session = Timeline.executor_http_sessions[threading.current_thread().ident]
-        pin_data = Timeline._generate_pin(user, geoname_option, prayer, date, timestamp)
-        res = session.put("https://timeline-api.rebble.io/v1/user/pins/%s" % pin_data["id"],
-                           json=pin_data,
-                           headers={"X-User-Token": user.timeline_token})
-        if res.status_code == 410:
-            # They've uninstalled the app
-            user.timeline_token = None
-            user.save()
-        assert res.status_code == 200, "Pin push failed %s %s" % (res, res.text)
-        return True
+        with _tracer.start_as_current_span("timeline.push_pin", attributes={"user.id": str(user.id)}):
+            session = Timeline.executor_http_sessions[threading.current_thread().ident]
+            pin_data = Timeline._generate_pin(user, geoname_option, prayer, date, timestamp)
+            res = session.put("https://timeline-api.rebble.io/v1/user/pins/%s" % pin_data["id"],
+                               json=pin_data,
+                               headers={"X-User-Token": user.timeline_token})
+            if res.status_code == 410:
+                # They've uninstalled the app
+                user.timeline_token = None
+                user.save()
+            assert res.status_code == 200, "Pin push failed %s %s" % (res, res.text)
+            return True
 
     def _generate_pin(user, geoname_option, prayer, date, timestamp):
         pin_id = "%s:%s:%s" % (user.user_token, date, prayer)
