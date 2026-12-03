@@ -1,5 +1,7 @@
 from models import User
 from timeline import Timeline
+from otel_tracing import init_tracing
+from opentelemetry import trace
 from threading import Event, Lock
 
 # Normally this creates all futures up front
@@ -39,15 +41,17 @@ def pin_future_done(future):
 
 pin_iter = pin_future_generator()
 
-try:
-    for x in range(max_outstanding_futures):
-        with future_generator_lock:
-            future = next(pin_iter)
-        future.add_done_callback(pin_future_done)
-except StopIteration:
-    exhausted_future_generator.set()
+init_tracing()
+with trace.get_tracer(__name__).start_as_current_span("cron.push_pins"):
+    try:
+        for x in range(max_outstanding_futures):
+            with future_generator_lock:
+                future = next(pin_iter)
+            future.add_done_callback(pin_future_done)
+    except StopIteration:
+        exhausted_future_generator.set()
 
-exhausted_future_generator.wait()
-Timeline.executor.shutdown()
+    exhausted_future_generator.wait()
+    Timeline.executor.shutdown()
 
-print("%d pins pushed, %d failed for %d users" % (successful_pin_count, failed_pin_count, user_count))
+    print("%d pins pushed, %d failed for %d users" % (successful_pin_count, failed_pin_count, user_count))
