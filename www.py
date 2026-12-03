@@ -14,7 +14,7 @@ from models import User
 from timetable import TimetableResolver
 from timeline import Timeline, LocationNotAvailable
 from otel_metrics import init_metrics, record_subscribe
-from otel_tracing import init_tracing, set_user_id
+from otel_tracing import init_tracing, set_user
 from datetime import datetime, date, timedelta
 import json
 
@@ -33,7 +33,7 @@ def subscribe():
     user_token = data["user_token"]
     user = User.objects(user_token=user_token) \
       .modify(upsert=True, new=True, set_on_insert__created_at=datetime.utcnow())
-    set_user_id(user.user_token)
+    set_user(user)
     if "timeline_token" in data:
         user.timeline_token = data["timeline_token"]
     user.location = [float(data["location_lon"]), float(data["location_lat"])]
@@ -54,7 +54,7 @@ def timeline_pins(user_token):
         user = User.objects.get(user_token=user_token)
     except User.DoesNotExist:
         return jsonify({"error": "user not found"}), 404
-    set_user_id(user.user_token)
+    set_user(user)
     start_date = request.args.get("start")
     end_date = request.args.get("end")
     if start_date:
@@ -86,7 +86,7 @@ def settings(user_token):
         user = User.objects.get(user_token=user_token)
     except User.DoesNotExist:
         return render_template('registration_wait.html')
-    set_user_id(user.user_token)
+    set_user(user)
 
     # Wait until geocode completes
     if not user.location_geoname:

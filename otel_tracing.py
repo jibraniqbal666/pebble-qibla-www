@@ -1,5 +1,6 @@
 """OpenTelemetry tracing exported over OTLP. The backend is selected by OTEL_* env vars."""
 
+import hashlib
 import os
 import re
 
@@ -40,8 +41,15 @@ class _ScrubbingOTLPSpanExporter(OTLPSpanExporter):
         return super().export([_ScrubbedSpan(span) for span in spans])
 
 
-def set_user_id(user_token) -> None:
-    trace.get_current_span().set_attribute("user.id", str(user_token))
+def user_attributes(user) -> dict:
+    return {
+        "user.id": str(user.id),
+        "user.hash": hashlib.sha256(str(user.user_token).encode()).hexdigest(),
+    }
+
+
+def set_user(user) -> None:
+    trace.get_current_span().set_attributes(user_attributes(user))
 
 
 def _endpoint_configured() -> bool:

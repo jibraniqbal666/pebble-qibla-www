@@ -9,6 +9,7 @@ import requests
 import pytz
 import json
 from opentelemetry import trace
+from otel_tracing import user_attributes
 
 _tracer = trace.get_tracer(__name__)
 
@@ -138,7 +139,7 @@ class Timeline:
             yield _submit(Timeline._delete_time_pin, user, key, date)
 
     def _delete_time_pin(user, prayer, date):
-        with _tracer.start_as_current_span("timeline.delete_pin", attributes={"user.id": str(user.user_token)}):
+        with _tracer.start_as_current_span("timeline.delete_pin", attributes=user_attributes(user)):
             session = Timeline.executor_http_sessions[threading.current_thread().ident]
             pin_id = "%s:%s:%s" % (user.user_token, date, prayer)
             res = session.delete("https://timeline-api.rebble.io/v1/user/pins/%s" % pin_id,
@@ -151,7 +152,7 @@ class Timeline:
             return True
 
     def _push_time_pin(user, geoname_option, prayer, date, timestamp):
-        with _tracer.start_as_current_span("timeline.push_pin", attributes={"user.id": str(user.user_token)}):
+        with _tracer.start_as_current_span("timeline.push_pin", attributes=user_attributes(user)):
             session = Timeline.executor_http_sessions[threading.current_thread().ident]
             pin_data = Timeline._generate_pin(user, geoname_option, prayer, date, timestamp)
             res = session.put("https://timeline-api.rebble.io/v1/user/pins/%s" % pin_data["id"],
