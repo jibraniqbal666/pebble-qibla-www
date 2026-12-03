@@ -3,6 +3,7 @@ from otel_metrics import record_pins_generated
 from datetime import date, time, timedelta, datetime
 from collections import defaultdict
 import concurrent.futures
+import contextvars
 import threading
 import requests
 import pytz
@@ -36,6 +37,11 @@ def _timeline_time(timestamp):
     if "." in s and len(s) > s.index(".") + 4:
         s = s[: s.index(".") + 4] + ("Z" if s.endswith("Z") else "")
     return s
+
+
+def _submit(fn, *args):
+    # Pool threads don't inherit the caller's context; copying it keeps child spans parented.
+    return Timeline.executor.submit(contextvars.copy_context().run, fn, *args)
 
 
 class Timeline:
@@ -122,11 +128,11 @@ class Timeline:
             return
         geoname_option, times = TimetableResolver.Resolve(user.config["method"], user.config, loc, date)
         for key in Timeline.TIMES_TO_PUSH:
-            yield Timeline.executor.submit(Timeline._push_time_pin, user, geoname_option, key, date, datetime.combine(date, time()).replace(tzinfo=pytz.utc) + timedelta(hours=times[key]))
+            yield _submit(Timeline._push_time_pin, user, geoname_option, key, date, datetime.combine(date, time()).replace(tzinfo=pytz.utc) + timedelta(hours=times[key]))
 
     def _delete_pins_for_date(user, date):
         for key in Timeline.TIMES_TO_PUSH:
-            yield Timeline.executor.submit(Timeline._delete_time_pin, user, key, date)
+            yield _submit(Timeline._delete_time_pin, user, key, date)
 
     def _delete_time_pin(user, prayer, date):
         session = Timeline.executor_http_sessions[threading.current_thread().ident]

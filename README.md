@@ -21,3 +21,6 @@ If you forked this and don’t have the original setup:
 
 5. **Cron**  
    Prayer timeline pins are pushed by `cron.py`. Run it on a schedule (e.g. [cron-job.org](https://cron-job.org) calling an endpoint you add, or a separate worker/cron service) with the same `MONGOLAB_URI` (and any other env) set.
+
+6. **Tracing** (optional)  
+   Traces are exported with OpenTelemetry over OTLP, so any OTLP-compatible backend works. Tracing is enabled only when an endpoint is set. For Honeycomb, set **`OTEL_EXPORTER_OTLP_ENDPOINT`** to `https://api.honeycomb.io` (or `https://api.eu1.honeycomb.io` for EU) and **`OTEL_EXPORTER_OTLP_HEADERS`** to `x-honeycomb-team=<ingest key>`. Set **`OTEL_SERVICE_NAME`** to name the service in traces (defaults to `pebble-qibla-www`).

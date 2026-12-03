@@ -14,11 +14,13 @@ from models import User
 from timetable import TimetableResolver
 from timeline import Timeline, LocationNotAvailable
 from otel_metrics import init_metrics, record_subscribe
+from otel_tracing import init_tracing
 from datetime import datetime, date, timedelta
 import json
 
 app = Flask(__name__)
 log = structlog.get_logger(__name__)
+init_tracing()
 init_metrics(app)
 
 if os.environ.get('SENTRY_DSN'):
