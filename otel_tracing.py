@@ -41,15 +41,23 @@ class _ScrubbingOTLPSpanExporter(OTLPSpanExporter):
         return super().export([_ScrubbedSpan(span) for span in spans])
 
 
+def _token_hash(user_token) -> str:
+    return hashlib.sha256(str(user_token).encode()).hexdigest()
+
+
 def user_attributes(user) -> dict:
     return {
         "user.id": str(user.id),
-        "user.hash": hashlib.sha256(str(user.user_token).encode()).hexdigest(),
+        "user.hash": _token_hash(user.user_token),
     }
 
 
 def set_user(user) -> None:
     trace.get_current_span().set_attributes(user_attributes(user))
+
+
+def set_user_token(user_token) -> None:
+    trace.get_current_span().set_attribute("user.hash", _token_hash(user_token))
 
 
 def _endpoint_configured() -> bool:
