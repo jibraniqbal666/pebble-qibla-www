@@ -14,7 +14,7 @@ from models import User
 from timetable import TimetableResolver
 from timeline import Timeline, LocationNotAvailable
 from otel_metrics import init_metrics, record_subscribe
-from otel_tracing import init_tracing, set_user
+from otel_tracing import init_tracing, set_user, set_user_token
 from datetime import datetime, date, timedelta
 import json
 
@@ -53,6 +53,7 @@ def timeline_pins(user_token):
     try:
         user = User.objects.get(user_token=user_token)
     except User.DoesNotExist:
+        set_user_token(user_token)
         return jsonify({"error": "user not found"}), 404
     set_user(user)
     start_date = request.args.get("start")
